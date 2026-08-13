@@ -1,0 +1,22 @@
+---
+timezone: Europe/Amsterdam
+
+ansible_user_name: ansible
+ansible_user_ssh_pubkey_file: "{{ lookup('env', 'HOME') }}/.ssh/id_rsa.pub"
+
+base_packages:
+  - curl
+  - git
+  - vim
+  - htop
+  - ufw
+  - unattended-upgrades
+
+# sda: confirmed via `lsblk` on 2026-08-13 as a reused/repurposed disk with
+# leftover Proxmox VE LVM volumes (pve-swap/pve-root/pve-data), not blank.
+# User confirmed: wipe it entirely, nothing on it is needed.
+data_disk: /dev/sda
+data_disk_old_vg: pve
+data_partition: /dev/sda1
+data_mount_point: /mnt/data
+data_fstype: ext4

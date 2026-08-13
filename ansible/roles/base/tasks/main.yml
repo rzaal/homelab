@@ -1,0 +1,64 @@
+---
+# Order matters: create the ansible user and grant it key-based, passwordless
+# sudo access BEFORE touching sshd_config. Never disable password auth until
+# we're certain key-based login for `ansible` actually works.
+
+- name: Create ansible user
+  ansible.builtin.user:
+    name: "{{ ansible_user_name }}"
+    shell: /bin/bash
+    create_home: true
+    state: present
+
+- name: Install SSH public key for ansible user
+  ansible.posix.authorized_key:
+    user: "{{ ansible_user_name }}"
+    # Explicit path (rather than the default user-lookup) keeps this
+    # check-mode-safe: in --check, "Create ansible user" only simulates the
+    # user, so getpwnam-based homedir resolution would fail here otherwise.
+    path: "/home/{{ ansible_user_name }}/.ssh/authorized_keys"
+    manage_dir: true
+    state: present
+    key: "{{ lookup('file', ansible_user_ssh_pubkey_file) }}"
+
+- name: Grant ansible user passwordless sudo
+  ansible.builtin.copy:
+    dest: "/etc/sudoers.d/{{ ansible_user_name }}"
+    content: "{{ ansible_user_name }} ALL=(ALL) NOPASSWD: ALL\n"
+    mode: "0440"
+    validate: "visudo -cf %s"
+
+- name: Set timezone
+  community.general.timezone:
+    name: "{{ timezone }}"
+
+- name: Install baseline packages
+  ansible.builtin.apt:
+    name: "{{ base_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Enable unattended-upgrades
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+    mode: "0644"
+
+- name: Harden SSH - disable root login
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: '^#?PermitRootLogin\s'
+    line: "PermitRootLogin no"
+    validate: "sshd -t -f %s"
+  notify: Restart sshd
+
+- name: Harden SSH - disable password authentication
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: '^#?PasswordAuthentication\s'
+    line: "PasswordAuthentication no"
+    validate: "sshd -t -f %s"
+  notify: Restart sshd

@@ -1,0 +1,67 @@
+---
+# {{ data_disk }} had leftover Proxmox VE LVM volumes from a previous
+# install (confirmed via lsblk + user sign-off on 2026-08-13, not blank).
+# This role wipes it and sets it up as a single ext4 data partition
+# mounted by UUID (never by device name — device names like /dev/sda can
+# shift across reboots).
+#
+# The wipe/repartition steps below are genuinely destructive and only
+# meant to run ONCE. They're all guarded by data_disk_ready so that once
+# the disk is already set up correctly, reruns skip straight to the
+# (idempotent) mount task instead of re-touching a live partition.
+
+- name: Check if data disk is already mounted at {{ data_mount_point }}
+  ansible.builtin.set_fact:
+    data_disk_ready: "{{ data_mount_point in (ansible_mounts | map(attribute='mount') | list) }}"
+
+- name: Remove old LVM volume group on data disk
+  community.general.lvg:
+    vg: "{{ data_disk_old_vg }}"
+    state: absent
+    force: true
+  when: not data_disk_ready
+
+- name: Remove old partitions on data disk
+  community.general.parted:
+    device: "{{ data_disk }}"
+    number: "{{ item }}"
+    state: absent
+  loop: [1, 2, 3]
+  when: not data_disk_ready
+
+- name: Wipe filesystem/LVM signatures on data disk
+  ansible.builtin.command: wipefs -a {{ data_disk }}
+  register: wipefs_result
+  changed_when: wipefs_result.stdout != ""
+  when: not data_disk_ready
+
+- name: Create GPT label and data partition (whole disk)
+  community.general.parted:
+    device: "{{ data_disk }}"
+    label: gpt
+    number: 1
+    state: present
+    part_start: 0%
+    part_end: 100%
+  when: not data_disk_ready
+
+- name: Create {{ data_fstype }} filesystem on data partition
+  community.general.filesystem:
+    dev: "{{ data_partition }}"
+    fstype: "{{ data_fstype }}"
+    force: true
+  when: not data_disk_ready
+
+- name: Get UUID of data partition
+  ansible.builtin.command: blkid -s UUID -o value {{ data_partition }}
+  register: data_partition_uuid
+  changed_when: false
+  # Read-only, so safe to always run even under --check.
+  check_mode: false
+
+- name: Mount data disk by UUID
+  ansible.posix.mount:
+    path: "{{ data_mount_point }}"
+    src: "UUID={{ data_partition_uuid.stdout }}"
+    fstype: "{{ data_fstype }}"
+    state: mounted

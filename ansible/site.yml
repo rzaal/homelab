@@ -1,0 +1,7 @@
+---
+- name: Configure homelab media server
+  hosts: media_server
+  become: true
+  roles:
+    - base
+    - storage
