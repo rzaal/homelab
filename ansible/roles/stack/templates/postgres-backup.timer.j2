@@ -1,0 +1,10 @@
+# Managed by Ansible (roles/stack) — do not edit by hand on the server.
+[Unit]
+Description=Daily Postgres backup
+
+[Timer]
+OnCalendar={{ postgres_backup_schedule }}
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,9 @@
+# Managed by Ansible (roles/stack) — do not edit by hand on the server.
+[Unit]
+Description=Postgres backup (pg_dump)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart={{ stack_dir }}/backup-postgres.sh

@@ -1,0 +1,108 @@
+---
+# Managed by Ansible (roles/stack) — do not edit by hand on the server.
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: "{{ postgres_user }}"
+      POSTGRES_PASSWORD: "{{ postgres_password }}"
+      POSTGRES_DB: "{{ postgres_db }}"
+      TZ: "{{ timezone }}"
+    volumes:
+      # Postgres 18+ images expect the volume at /var/lib/postgresql (not
+      # .../data) — they manage their own version-specific subdirectory
+      # underneath and refuse to start if they find data at the old path.
+      - "{{ config_root }}/postgres:/var/lib/postgresql"
+    networks:
+      - homelab
+
+  prowlarr:
+    image: lscr.io/linuxserver/prowlarr:latest
+    container_name: prowlarr
+    restart: unless-stopped
+    environment:
+      PUID: "{{ stack_puid }}"
+      PGID: "{{ stack_pgid }}"
+      TZ: "{{ timezone }}"
+    volumes:
+      - "{{ config_root }}/prowlarr:/config"
+    ports:
+      - "9696:9696"
+    networks:
+      - homelab
+
+  sonarr:
+    image: lscr.io/linuxserver/sonarr:latest
+    container_name: sonarr
+    restart: unless-stopped
+    environment:
+      PUID: "{{ stack_puid }}"
+      PGID: "{{ stack_pgid }}"
+      TZ: "{{ timezone }}"
+    volumes:
+      - "{{ config_root }}/sonarr:/config"
+      - "{{ media_root }}/tv:/tv"
+      - "{{ media_root }}/downloads:/downloads"
+    ports:
+      - "8989:8989"
+    networks:
+      - homelab
+
+  radarr:
+    image: lscr.io/linuxserver/radarr:latest
+    container_name: radarr
+    restart: unless-stopped
+    environment:
+      PUID: "{{ stack_puid }}"
+      PGID: "{{ stack_pgid }}"
+      TZ: "{{ timezone }}"
+    volumes:
+      - "{{ config_root }}/radarr:/config"
+      - "{{ media_root }}/movies:/movies"
+      - "{{ media_root }}/downloads:/downloads"
+    ports:
+      - "7878:7878"
+    networks:
+      - homelab
+
+  qbittorrent:
+    image: lscr.io/linuxserver/qbittorrent:latest
+    container_name: qbittorrent
+    restart: unless-stopped
+    environment:
+      PUID: "{{ stack_puid }}"
+      PGID: "{{ stack_pgid }}"
+      TZ: "{{ timezone }}"
+      WEBUI_PORT: "8080"
+    volumes:
+      - "{{ config_root }}/qbittorrent:/config"
+      - "{{ media_root }}/downloads:/downloads"
+    ports:
+      - "8080:8080"
+      - "6881:6881"
+      - "6881:6881/udp"
+    networks:
+      - homelab
+
+  jellyfin:
+    image: lscr.io/linuxserver/jellyfin:latest
+    container_name: jellyfin
+    restart: unless-stopped
+    environment:
+      PUID: "{{ stack_puid }}"
+      PGID: "{{ stack_pgid }}"
+      TZ: "{{ timezone }}"
+    volumes:
+      - "{{ config_root }}/jellyfin:/config"
+      - "{{ media_root }}/movies:/data/movies"
+      - "{{ media_root }}/tv:/data/tv"
+    ports:
+      - "8096:8096"
+    networks:
+      - homelab
+
+networks:
+  homelab:
+    name: homelab

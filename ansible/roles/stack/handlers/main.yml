@@ -1,0 +1,9 @@
+---
+- name: Deploy stack
+  ansible.builtin.command: docker compose -f {{ stack_dir }}/docker-compose.yml up -d --remove-orphans
+  # Runs as root (the play's default become target) — root always has
+  # docker socket access, no need to route through the docker group.
+
+- name: Reload systemd
+  ansible.builtin.systemd:
+    daemon_reload: true

@@ -1,0 +1,3 @@
+---
+- name: Deploy macro-factor
+  ansible.builtin.command: docker compose -f {{ macrofactor_dir }}/docker-compose.yml up -d --build

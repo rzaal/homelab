@@ -5,3 +5,6 @@
   roles:
     - base
     - storage
+    - docker
+    - stack
+    - webapps

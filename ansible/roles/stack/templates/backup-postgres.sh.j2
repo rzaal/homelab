@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Managed by Ansible (roles/stack) — do not edit by hand on the server.
+set -euo pipefail
+
+BACKUP_DIR="{{ backup_root }}/postgres"
+STAMP="$(date +%F_%H%M%S)"
+OUT_FILE="${BACKUP_DIR}/{{ postgres_db }}-${STAMP}.sql.gz"
+RETENTION_DAYS={{ postgres_backup_retention_days }}
+
+mkdir -p "${BACKUP_DIR}"
+
+docker exec postgres pg_dump -U "{{ postgres_user }}" "{{ postgres_db }}" | gzip > "${OUT_FILE}"
+
+find "${BACKUP_DIR}" -name "{{ postgres_db }}-*.sql.gz" -mtime "+${RETENTION_DAYS}" -delete

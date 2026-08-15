@@ -1,0 +1,82 @@
+---
+timezone: Europe/Amsterdam
+
+ansible_user_name: ansible
+ansible_user_ssh_pubkey_file: "{{ lookup('env', 'HOME') }}/.ssh/id_rsa.pub"
+
+base_packages:
+  - curl
+  - git
+  - vim
+  - htop
+  - ufw
+  - unattended-upgrades
+
+# sda: confirmed via `lsblk` on 2026-08-13 as a reused/repurposed disk with
+# leftover Proxmox VE LVM volumes (pve-swap/pve-root/pve-data), not blank.
+# User confirmed: wipe it entirely, nothing on it is needed.
+data_disk: /dev/sda
+data_disk_old_vg: pve
+data_partition: /dev/sda1
+data_mount_point: /mnt/data
+data_fstype: ext4
+
+# Docker's official apt repo can lag behind the newest Ubuntu codename by
+# months. Defaults to whatever the server actually reports; override here
+# (e.g. to "noble") if `apt update` fails to find this codename in
+# https://download.docker.com/linux/ubuntu/dists/.
+docker_apt_codename: "{{ ansible_distribution_release }}"
+docker_apt_arch: "{{ 'amd64' if ansible_architecture == 'x86_64' else ansible_architecture }}"
+
+# Stack: ARR services (Sonarr/Radarr/Prowlarr/qBittorrent) + Jellyfin +
+# Postgres. Compose file lives outside the data disk (it's config, not
+# data); everything the containers read/write lives under data_mount_point
+# so it survives a server rebuild.
+stack_dir: /opt/stack
+media_root: "{{ data_mount_point }}/media"
+config_root: "{{ data_mount_point }}/config"
+backup_root: "{{ data_mount_point }}/backups"
+
+# Matches rzaal's uid/gid on the server (confirmed via `id rzaal`) so
+# files the containers create are directly readable/writable by the
+# human account too, not just root/ansible.
+stack_puid: 1000
+stack_pgid: 1000
+
+postgres_user: homelab
+postgres_db: homelab
+postgres_password: "{{ vault_postgres_password }}"
+postgres_backup_schedule: "*-*-* 03:00:00"
+postgres_backup_retention_days: 14
+
+# macro-factor: moved here from a separate Raspberry Pi deployment
+# (192.168.178.76, arm64). Source lives at ~/workspace/personal/macro-factor
+# on the workstation; synced to the server and built there (amd64) rather
+# than cross-compiled, since it's now living alongside the rest of the
+# Ansible-managed stack.
+macrofactor_local_src: "{{ playbook_dir }}/../../macro-factor"
+macrofactor_dir: "{{ stack_dir }}/macro-factor"
+macrofactor_db_name: macrofactor
+macrofactor_db_user: macrofactor
+macrofactor_db_password: "{{ vault_macrofactor_db_password }}"
+macrofactor_api_key: "{{ vault_macrofactor_api_key }}"
+
+vault_macrofactor_db_password: !vault |
+          $ANSIBLE_VAULT;1.1;AES256
+          62656336373164306361643236333536363862386633386332353166383063303238316431336235
+          6366623636653836303562373939633165313331623163360a656561623637646535646261366137
+          65343935616232663139353864636365386639373730633335363261323961613035653064323165
+          3665353763613936360a623130633437363133373464393366316235396136366336653530396430
+          35353833356264303066353932613163373534333266626634303966336439323432636663306166
+          3630363935663033313562353734393532353932306230636435
+
+vault_macrofactor_api_key: !vault |
+          $ANSIBLE_VAULT;1.1;AES256
+          62656364353532363136666635396265316330366566323130376233623330643162636536656339
+          3131383133653964383365343737363538633739373661320a613135393566353466366133326130
+          32366235633835336437323961353033356232316662353166363033636463396136326439363337
+          3631353665613061370a326630326234643634656139323338656431616531373861303039333465
+          34636363336336336432663165643963666361336432383766323732633139373365313632366632
+          38323230613739363563373162646563396231366338386139323264343839316138643330313062
+          65616237646239356265303939393638383066306464343166376664336439383636613236376161
+          37623333633463636238

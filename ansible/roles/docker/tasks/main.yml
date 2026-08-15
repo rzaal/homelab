@@ -1,0 +1,58 @@
+---
+# Docker CE + compose plugin from Docker's own apt repo, following their
+# official install instructions for Ubuntu.
+
+- name: Install prerequisite packages
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - curl
+    state: present
+
+- name: Create apt keyrings directory
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: "0755"
+
+- name: Download Docker's official GPG key
+  ansible.builtin.get_url:
+    url: https://download.docker.com/linux/ubuntu/gpg
+    dest: /etc/apt/keyrings/docker.asc
+    mode: "0644"
+
+- name: Add Docker apt repository
+  ansible.builtin.apt_repository:
+    repo: >-
+      deb [arch={{ docker_apt_arch }} signed-by=/etc/apt/keyrings/docker.asc]
+      https://download.docker.com/linux/ubuntu {{ docker_apt_codename }} stable
+    filename: docker
+    state: present
+    update_cache: true
+
+- name: Install Docker CE and compose plugin
+  ansible.builtin.apt:
+    name:
+      - docker-ce
+      - docker-ce-cli
+      - containerd.io
+      - docker-buildx-plugin
+      - docker-compose-plugin
+    state: present
+    # Force a fresh cache read right before install: the repo file was
+    # possibly just added by the previous task in the same run, and a
+    # stale cache from before that point can make apt report these
+    # packages as unavailable even though the repo genuinely has them.
+    update_cache: true
+
+- name: Ensure docker service is enabled and running
+  ansible.builtin.systemd:
+    name: docker
+    enabled: true
+    state: started
+
+- name: Add ansible user to docker group
+  ansible.builtin.user:
+    name: "{{ ansible_user_name }}"
+    groups: docker
+    append: true

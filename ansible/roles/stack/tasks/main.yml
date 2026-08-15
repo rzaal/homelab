@@ -1,0 +1,103 @@
+---
+- name: Create compose directory
+  ansible.builtin.file:
+    path: "{{ stack_dir }}"
+    state: directory
+    owner: "{{ ansible_user_name }}"
+    group: "{{ ansible_user_name }}"
+    mode: "0750"
+
+- name: Create Postgres config directory
+  ansible.builtin.file:
+    path: "{{ config_root }}/postgres"
+    state: directory
+    # The official postgres image runs internally as a fixed uid/gid
+    # (confirmed via `docker run --rm postgres:18-alpine id postgres` ->
+    # 70:70 on this Alpine-based image) — it's not configurable via
+    # PUID/PGID like the linuxserver.io images below, so this directory
+    # needs different ownership from the rest.
+    owner: "70"
+    group: "70"
+    mode: "0750"
+
+- name: Create config directories
+  ansible.builtin.file:
+    path: "{{ config_root }}/{{ item }}"
+    state: directory
+    owner: "{{ stack_puid }}"
+    group: "{{ stack_pgid }}"
+    mode: "0750"
+  loop:
+    - prowlarr
+    - sonarr
+    - radarr
+    - qbittorrent
+    - jellyfin
+
+- name: Create media directories
+  ansible.builtin.file:
+    path: "{{ media_root }}/{{ item }}"
+    state: directory
+    owner: "{{ stack_puid }}"
+    group: "{{ stack_pgid }}"
+    mode: "0770"
+  loop:
+    - movies
+    - tv
+    - downloads
+
+- name: Create backup directory
+  ansible.builtin.file:
+    path: "{{ backup_root }}/postgres"
+    state: directory
+    owner: "{{ ansible_user_name }}"
+    group: "{{ ansible_user_name }}"
+    mode: "0750"
+
+- name: Template docker-compose.yml
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ stack_dir }}/docker-compose.yml"
+    owner: "{{ ansible_user_name }}"
+    group: "{{ ansible_user_name }}"
+    mode: "0640"
+  notify: Deploy stack
+  # This file embeds the plaintext Postgres password. --diff would print
+  # the full rendered file (password included) to the terminal and into
+  # any chat transcript it gets pasted into, so redact this task's output.
+  no_log: true
+
+- name: Template Postgres backup script
+  ansible.builtin.template:
+    src: backup-postgres.sh.j2
+    dest: "{{ stack_dir }}/backup-postgres.sh"
+    owner: "{{ ansible_user_name }}"
+    group: "{{ ansible_user_name }}"
+    mode: "0750"
+
+- name: Template Postgres backup systemd service
+  ansible.builtin.template:
+    src: postgres-backup.service.j2
+    dest: /etc/systemd/system/postgres-backup.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd
+
+- name: Template Postgres backup systemd timer
+  ansible.builtin.template:
+    src: postgres-backup.timer.j2
+    dest: /etc/systemd/system/postgres-backup.timer
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload systemd
+
+- name: Flush handlers before enabling timer
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable and start Postgres backup timer
+  ansible.builtin.systemd:
+    name: postgres-backup.timer
+    enabled: true
+    state: started

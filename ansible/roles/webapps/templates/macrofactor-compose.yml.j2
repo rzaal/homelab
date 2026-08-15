@@ -1,0 +1,42 @@
+---
+# Managed by Ansible (roles/webapps) — do not edit by hand on the server.
+# Moved here from a separate Raspberry Pi deployment; joins the shared
+# "homelab" network (created by roles/stack) to reach the existing
+# Postgres container.
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.prod
+    container_name: macrofactor-backend
+    restart: unless-stopped
+    ports:
+      - "8081:8080"
+    environment:
+      PORT: "8080"
+      BOOTSTRAP_API_KEY: "{{ macrofactor_api_key }}"
+      DATABASE_URL: "host=postgres user={{ macrofactor_db_user }} password={{ macrofactor_db_password }} dbname={{ macrofactor_db_name }} port=5432 sslmode=disable"
+    networks:
+      - homelab
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.prod
+    container_name: macrofactor-frontend
+    restart: unless-stopped
+    ports:
+      - "5000:3000"
+    environment:
+      NODE_ENV: production
+      NEXT_PUBLIC_API_URL: "http://{{ ansible_host }}:8081"
+      API_KEY: "{{ macrofactor_api_key }}"
+      TZ: "{{ timezone }}"
+    depends_on:
+      - backend
+    networks:
+      - homelab
+
+networks:
+  homelab:
+    external: true
