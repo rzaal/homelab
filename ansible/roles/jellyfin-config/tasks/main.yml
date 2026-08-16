@@ -1,0 +1,90 @@
+---
+- name: Wait for Jellyfin to be reachable
+  ansible.builtin.wait_for:
+    host: 127.0.0.1
+    port: 8096
+    timeout: 120
+
+- name: Log in to Jellyfin with configured credentials
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:8096/Users/AuthenticateByName"
+    method: POST
+    headers:
+      Content-Type: application/json
+      X-Emby-Authorization: >-
+        MediaBrowser Client="ansible", Device="ansible",
+        DeviceId="ansible-jellyfin-config", Version="1.0.0"
+    body_format: json
+    body:
+      Username: "{{ jellyfin_username }}"
+      Pw: "{{ jellyfin_password }}"
+    status_code: [200, 401]
+    return_content: true
+  register: jellyfin_login
+  no_log: true
+
+- name: Log in to Jellyfin with bootstrap credentials
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:8096/Users/AuthenticateByName"
+    method: POST
+    headers:
+      Content-Type: application/json
+      X-Emby-Authorization: >-
+        MediaBrowser Client="ansible", Device="ansible",
+        DeviceId="ansible-jellyfin-config", Version="1.0.0"
+    body_format: json
+    body:
+      Username: "{{ jellyfin_username }}"
+      Pw: "{{ jellyfin_bootstrap_password }}"
+    status_code: [200, 401]
+    return_content: true
+  register: jellyfin_bootstrap_login
+  when: jellyfin_login.status != 200 and jellyfin_bootstrap_password | length > 0
+  no_log: true
+
+- name: Set Jellyfin admin password
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:8096/Users/{{ (jellyfin_bootstrap_login.content | from_json).User.Id }}/Password"
+    method: POST
+    headers:
+      Content-Type: application/json
+      X-Emby-Token: "{{ (jellyfin_bootstrap_login.content | from_json).AccessToken }}"
+    body_format: json
+    body:
+      CurrentPw: "{{ jellyfin_bootstrap_password }}"
+      NewPw: "{{ jellyfin_password }}"
+    status_code: [204]
+  when: jellyfin_bootstrap_login is defined and jellyfin_bootstrap_login is not skipped and jellyfin_bootstrap_login.status == 200
+  register: jellyfin_set_password
+  no_log: true
+
+- name: Re-check login after setting Jellyfin admin password
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:8096/Users/AuthenticateByName"
+    method: POST
+    headers:
+      Content-Type: application/json
+      X-Emby-Authorization: >-
+        MediaBrowser Client="ansible", Device="ansible",
+        DeviceId="ansible-jellyfin-config", Version="1.0.0"
+    body_format: json
+    body:
+      Username: "{{ jellyfin_username }}"
+      Pw: "{{ jellyfin_password }}"
+    status_code: [200, 401]
+    return_content: true
+  register: jellyfin_login_recheck
+  when: jellyfin_set_password is defined and jellyfin_set_password is not skipped
+  no_log: true
+
+- name: Fail if Jellyfin credentials could not be established
+  ansible.builtin.assert:
+    that: >-
+      jellyfin_login.status == 200 or
+      (jellyfin_login_recheck is defined and jellyfin_login_recheck is not skipped and jellyfin_login_recheck.status == 200)
+    fail_msg: >-
+      Jellyfin login failed with configured (vault) credentials, and
+      either no jellyfin_bootstrap_password was supplied or it didn't
+      work. On a fresh/rotated account, rerun with
+      -e '{"jellyfin_bootstrap_password": "<current live password>"}'
+      to migrate it to the vault-managed one.

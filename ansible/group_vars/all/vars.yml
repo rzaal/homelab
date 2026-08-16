@@ -51,6 +51,10 @@ arr_admin_password: "{{ vault_arr_admin_password }}"
 qbittorrent_username: admin
 qbittorrent_password: "{{ vault_qbittorrent_password }}"
 
+jellyfin_username: homelab
+jellyfin_password: "{{ vault_jellyfin_password }}"
+jellyfin_bootstrap_password: ""
+
 arr_apps:
   sonarr:
     port: 8989

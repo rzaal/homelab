@@ -8,5 +8,6 @@
     - docker
     - stack
     - arr-config
+    - jellyfin-config
     - webapps
     - cloudflare-tunnel
