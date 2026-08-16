@@ -1,0 +1,13 @@
+---
+services:
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run --token {{ cloudflare_tunnel_token }}
+    networks:
+      - homelab
+
+networks:
+  homelab:
+    external: true

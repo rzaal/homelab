@@ -1,0 +1,3 @@
+---
+- name: Deploy cloudflared
+  ansible.builtin.command: docker compose -f {{ cloudflared_dir }}/docker-compose.yml up -d
