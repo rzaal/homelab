@@ -1,0 +1,200 @@
+---
+- name: Wait for arr apps to be reachable
+  ansible.builtin.wait_for:
+    host: 127.0.0.1
+    port: "{{ item.value.port }}"
+    timeout: 120
+  loop: "{{ arr_apps | dict2items }}"
+
+- name: Wait for qBittorrent to be reachable
+  ansible.builtin.wait_for:
+    host: 127.0.0.1
+    port: 8080
+    timeout: 120
+
+- name: Wait for app config.xml to exist
+  ansible.builtin.wait_for:
+    path: "{{ config_root }}/{{ item.key }}/config.xml"
+    timeout: 60
+  loop: "{{ arr_apps | dict2items }}"
+
+- name: Read app config.xml
+  ansible.builtin.slurp:
+    src: "{{ config_root }}/{{ item.key }}/config.xml"
+  register: arr_config_files
+  loop: "{{ arr_apps | dict2items }}"
+
+- name: Extract API keys
+  ansible.builtin.set_fact:
+    arr_api_keys: "{{ arr_api_keys | default({}) | combine({item.item.key: (item.content | b64decode | regex_search('<ApiKey>([^<]+)</ApiKey>', '\\1'))[0]}) }}"
+  loop: "{{ arr_config_files.results }}"
+  no_log: true
+
+- name: Get current host config
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ item.value.port }}/api/{{ item.value.api_version }}/config/host"
+    headers:
+      X-Api-Key: "{{ arr_api_keys[item.key] }}"
+    return_content: true
+  register: arr_host_config
+  loop: "{{ arr_apps | dict2items }}"
+  no_log: true
+
+- name: Set forms authentication for arr apps
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ item.item.value.port }}/api/{{ item.item.value.api_version }}/config/host/{{ (item.content | from_json).id }}"
+    method: PUT
+    headers:
+      X-Api-Key: "{{ arr_api_keys[item.item.key] }}"
+    body_format: json
+    body: "{{ (item.content | from_json) | combine({'authenticationMethod': 'forms', 'authenticationRequired': 'enabled', 'username': arr_admin_username, 'password': arr_admin_password, 'passwordConfirmation': arr_admin_password}) }}"
+    status_code: [200, 202]
+  loop: "{{ arr_host_config.results }}"
+  no_log: true
+
+- name: Check qBittorrent WebUI temporary password in container logs
+  ansible.builtin.command: docker logs qbittorrent
+  register: qbt_logs
+  changed_when: false
+
+- name: Extract qBittorrent temporary password
+  ansible.builtin.set_fact:
+    qbt_temp_password: "{{ (qbt_logs.stdout | regex_search('temporary password.*: (\\S+)', '\\1') | default([''])) [0] }}"
+  no_log: true
+
+- name: Log in to qBittorrent with configured credentials
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:8080/api/v2/auth/login"
+    method: POST
+    body_format: form-urlencoded
+    body:
+      username: "{{ qbittorrent_username }}"
+      password: "{{ qbittorrent_password }}"
+    status_code: [200, 204, 401, 403]
+    return_content: true
+  register: qbt_login
+  no_log: true
+
+- name: Log in to qBittorrent with temporary password
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:8080/api/v2/auth/login"
+    method: POST
+    body_format: form-urlencoded
+    body:
+      username: admin
+      password: "{{ qbt_temp_password }}"
+    status_code: [200, 204, 401, 403]
+    return_content: true
+  register: qbt_temp_login
+  when: qbt_login.status != 204 and qbt_temp_password | length > 0
+  no_log: true
+
+- name: Set qBittorrent WebUI credentials
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:8080/api/v2/app/setPreferences"
+    method: POST
+    headers:
+      Cookie: "{{ qbt_temp_login.set_cookie | regex_search('^[^;]+') }}"
+    body_format: form-urlencoded
+    body:
+      json: "{{ {'web_ui_username': qbittorrent_username, 'web_ui_password': qbittorrent_password} | to_json }}"
+  when: qbt_temp_login is defined and qbt_temp_login is not skipped and qbt_temp_login.status == 204
+  register: qbt_set_creds
+  no_log: true
+
+- name: Re-check login after setting qBittorrent WebUI credentials
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:8080/api/v2/auth/login"
+    method: POST
+    body_format: form-urlencoded
+    body:
+      username: "{{ qbittorrent_username }}"
+      password: "{{ qbittorrent_password }}"
+    status_code: [200, 204, 401, 403]
+    return_content: true
+  register: qbt_login_recheck
+  when: qbt_set_creds is defined and qbt_set_creds is not skipped
+  no_log: true
+
+- name: Fail if qBittorrent credentials could not be established
+  ansible.builtin.assert:
+    that: qbt_login.status == 204 or (qbt_login_recheck is defined and qbt_login_recheck is not skipped and qbt_login_recheck.status == 204)
+    fail_msg: >-
+      qBittorrent login failed with configured credentials, and no usable
+      temporary password was found in container logs (or setting new
+      credentials via it didn't take). WebUI creds are out of sync —
+      reset manually via `docker logs qbittorrent` or the container
+      console.
+
+- name: Register qBittorrent as download client in Sonarr/Radarr
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ item.value.port }}/api/{{ item.value.api_version }}/downloadclient"
+    headers:
+      X-Api-Key: "{{ arr_api_keys[item.key] }}"
+    return_content: true
+  register: arr_download_clients
+  loop: "{{ arr_apps | dict2items | rejectattr('key', 'equalto', 'prowlarr') | list }}"
+  no_log: true
+
+- name: Add qBittorrent download client where missing
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ item.item.value.port }}/api/{{ item.item.value.api_version }}/downloadclient"
+    method: POST
+    headers:
+      X-Api-Key: "{{ arr_api_keys[item.item.key] }}"
+    body_format: json
+    body:
+      enable: true
+      protocol: torrent
+      priority: 1
+      name: qBittorrent
+      implementation: QBittorrent
+      configContract: QBittorrentSettings
+      fields:
+        - name: host
+          value: qbittorrent
+        - name: port
+          value: 8080
+        - name: username
+          value: "{{ qbittorrent_username }}"
+        - name: password
+          value: "{{ qbittorrent_password }}"
+        - name: category
+          value: "{{ item.item.value.download_category }}"
+    status_code: [200, 201]
+  loop: "{{ arr_download_clients.results }}"
+  when: (item.content | from_json | selectattr('name', 'equalto', 'qBittorrent') | list | length) == 0
+  no_log: true
+
+- name: Get Prowlarr applications
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:9696/api/v1/applications"
+    headers:
+      X-Api-Key: "{{ arr_api_keys.prowlarr }}"
+    return_content: true
+  register: prowlarr_applications
+  no_log: true
+
+- name: Add Sonarr/Radarr as Prowlarr applications where missing
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:9696/api/v1/applications"
+    method: POST
+    headers:
+      X-Api-Key: "{{ arr_api_keys.prowlarr }}"
+    body_format: json
+    body:
+      name: "{{ item.key | capitalize }}"
+      implementation: "{{ item.key | capitalize }}"
+      configContract: "{{ item.key | capitalize }}Settings"
+      syncLevel: fullSync
+      fields:
+        - name: prowlarrUrl
+          value: http://prowlarr:9696
+        - name: baseUrl
+          value: "http://{{ item.key }}:{{ item.value.port }}"
+        - name: apiKey
+          value: "{{ arr_api_keys[item.key] }}"
+    status_code: [200, 201]
+  loop: "{{ arr_apps | dict2items | rejectattr('key', 'equalto', 'prowlarr') | list }}"
+  when: (prowlarr_applications.content | from_json | selectattr('name', 'equalto', item.key | capitalize) | list | length) == 0
+  no_log: true
