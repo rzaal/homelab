@@ -1,8 +1,4 @@
 ---
-# Order matters: create the ansible user and grant it key-based, passwordless
-# sudo access BEFORE touching sshd_config. Never disable password auth until
-# we're certain key-based login for `ansible` actually works.
-
 - name: Create ansible user
   ansible.builtin.user:
     name: "{{ ansible_user_name }}"
@@ -13,9 +9,6 @@
 - name: Install SSH public key for ansible user
   ansible.posix.authorized_key:
     user: "{{ ansible_user_name }}"
-    # Explicit path (rather than the default user-lookup) keeps this
-    # check-mode-safe: in --check, "Create ansible user" only simulates the
-    # user, so getpwnam-based homedir resolution would fail here otherwise.
     path: "/home/{{ ansible_user_name }}/.ssh/authorized_keys"
     manage_dir: true
     state: present

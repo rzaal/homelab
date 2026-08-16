@@ -11,11 +11,6 @@
   ansible.builtin.file:
     path: "{{ config_root }}/postgres"
     state: directory
-    # The official postgres image runs internally as a fixed uid/gid
-    # (confirmed via `docker run --rm postgres:18-alpine id postgres` ->
-    # 70:70 on this Alpine-based image) — it's not configurable via
-    # PUID/PGID like the linuxserver.io images below, so this directory
-    # needs different ownership from the rest.
     owner: "70"
     group: "70"
     mode: "0750"
@@ -62,9 +57,6 @@
     group: "{{ ansible_user_name }}"
     mode: "0640"
   notify: Deploy stack
-  # This file embeds the plaintext Postgres password. --diff would print
-  # the full rendered file (password included) to the terminal and into
-  # any chat transcript it gets pasted into, so redact this task's output.
   no_log: true
 
 - name: Template Postgres backup script

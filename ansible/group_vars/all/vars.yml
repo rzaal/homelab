@@ -12,34 +12,20 @@ base_packages:
   - ufw
   - unattended-upgrades
 
-# sda: confirmed via `lsblk` on 2026-08-13 as a reused/repurposed disk with
-# leftover Proxmox VE LVM volumes (pve-swap/pve-root/pve-data), not blank.
-# User confirmed: wipe it entirely, nothing on it is needed.
 data_disk: /dev/sda
 data_disk_old_vg: pve
 data_partition: /dev/sda1
 data_mount_point: /mnt/data
 data_fstype: ext4
 
-# Docker's official apt repo can lag behind the newest Ubuntu codename by
-# months. Defaults to whatever the server actually reports; override here
-# (e.g. to "noble") if `apt update` fails to find this codename in
-# https://download.docker.com/linux/ubuntu/dists/.
 docker_apt_codename: "{{ ansible_distribution_release }}"
 docker_apt_arch: "{{ 'amd64' if ansible_architecture == 'x86_64' else ansible_architecture }}"
 
-# Stack: ARR services (Sonarr/Radarr/Prowlarr/qBittorrent) + Jellyfin +
-# Postgres. Compose file lives outside the data disk (it's config, not
-# data); everything the containers read/write lives under data_mount_point
-# so it survives a server rebuild.
 stack_dir: /opt/stack
 media_root: "{{ data_mount_point }}/media"
 config_root: "{{ data_mount_point }}/config"
 backup_root: "{{ data_mount_point }}/backups"
 
-# Matches rzaal's uid/gid on the server (confirmed via `id rzaal`) so
-# files the containers create are directly readable/writable by the
-# human account too, not just root/ansible.
 stack_puid: 1000
 stack_pgid: 1000
 
@@ -49,11 +35,6 @@ postgres_password: "{{ vault_postgres_password }}"
 postgres_backup_schedule: "*-*-* 03:00:00"
 postgres_backup_retention_days: 14
 
-# macro-factor: moved here from a separate Raspberry Pi deployment
-# (192.168.178.76, arm64). Source lives at ~/workspace/personal/macro-factor
-# on the workstation; synced to the server and built there (amd64) rather
-# than cross-compiled, since it's now living alongside the rest of the
-# Ansible-managed stack.
 macrofactor_local_src: "{{ playbook_dir }}/../../macro-factor"
 macrofactor_dir: "{{ stack_dir }}/macro-factor"
 macrofactor_db_name: macrofactor

@@ -1,5 +1,4 @@
 ---
-# Managed by Ansible (roles/stack) — do not edit by hand on the server.
 services:
   postgres:
     image: postgres:18-alpine
@@ -11,10 +10,9 @@ services:
       POSTGRES_DB: "{{ postgres_db }}"
       TZ: "{{ timezone }}"
     volumes:
-      # Postgres 18+ images expect the volume at /var/lib/postgresql (not
-      # .../data) — they manage their own version-specific subdirectory
-      # underneath and refuse to start if they find data at the old path.
       - "{{ config_root }}/postgres:/var/lib/postgresql"
+    ports:
+      - "127.0.0.1:5432:5432"
     networks:
       - homelab
 

@@ -1,7 +1,4 @@
 ---
-# Docker CE + compose plugin from Docker's own apt repo, following their
-# official install instructions for Ubuntu.
-
 - name: Install prerequisite packages
   ansible.builtin.apt:
     name:
@@ -39,10 +36,6 @@
       - docker-buildx-plugin
       - docker-compose-plugin
     state: present
-    # Force a fresh cache read right before install: the repo file was
-    # possibly just added by the previous task in the same run, and a
-    # stale cache from before that point can make apt report these
-    # packages as unavailable even though the repo genuinely has them.
     update_cache: true
 
 - name: Ensure docker service is enabled and running

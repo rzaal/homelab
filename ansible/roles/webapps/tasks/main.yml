@@ -1,9 +1,4 @@
 ---
-# macro-factor: Go backend + Next.js frontend, moved here from a separate
-# Raspberry Pi deployment. Source syncs from the workstation and builds
-# directly on the server (amd64) — no cross-compilation. Uses the shared
-# Postgres container from roles/stack via a dedicated role/database.
-
 - name: Ensure rsync is installed
   ansible.builtin.apt:
     name: rsync
@@ -63,6 +58,13 @@
   when: mf_role_check.stdout != "1"
   no_log: true
 
+- name: Keep macro-factor Postgres role password in sync with vault
+  ansible.builtin.command: >-
+    docker exec postgres psql -U {{ postgres_user }} -d {{ postgres_db }} -c
+    "ALTER ROLE {{ macrofactor_db_user }} PASSWORD '{{ macrofactor_db_password }}'"
+  no_log: true
+  changed_when: true
+
 - name: Check if macro-factor database exists
   ansible.builtin.command: >-
     docker exec postgres psql -U {{ postgres_user }} -d {{ postgres_db }}
@@ -84,6 +86,4 @@
     group: "{{ ansible_user_name }}"
     mode: "0640"
   notify: Deploy macro-factor
-  # Embeds the DB password and API key — same reasoning as the stack
-  # role's compose template: redact so --diff never prints secrets here.
   no_log: true
