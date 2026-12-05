@@ -12,17 +12,21 @@ base_packages:
   - ufw
   - unattended-upgrades
 
-data_disk: /dev/sda
-data_disk_old_vg: pve
-data_partition: /dev/sda1
 data_mount_point: /mnt/data
+media_mount_point: /mnt/media
 data_fstype: ext4
+data_disks:
+  - device: /dev/disk/by-id/ata-Samsung_SSD_860_EVO_250GB_S4CJNF0M800482L
+    old_vg: pve
+    mount_point: "{{ data_mount_point }}"
+  - device: /dev/disk/by-id/ata-WDC_WD20EZRZ-00Z5HB0_WD-WCC4M5JPDY49
+    mount_point: "{{ media_mount_point }}"
 
 docker_apt_codename: "{{ ansible_distribution_release }}"
 docker_apt_arch: "{{ 'amd64' if ansible_architecture == 'x86_64' else ansible_architecture }}"
 
 stack_dir: /opt/stack
-media_root: "{{ data_mount_point }}/media"
+media_root: "{{ media_mount_point }}"
 config_root: "{{ data_mount_point }}/config"
 backup_root: "{{ data_mount_point }}/backups"
 

@@ -1,0 +1,55 @@
+---
+- name: Check if {{ disk.mount_point }} is already mounted
+  ansible.builtin.set_fact:
+    disk_ready: "{{ disk.mount_point in (ansible_mounts | map(attribute='mount') | list) }}"
+
+- name: Remove old LVM volume group on {{ disk.device }}
+  community.general.lvg:
+    vg: "{{ disk.old_vg }}"
+    state: absent
+    force: true
+  when: not disk_ready and disk.old_vg is defined
+
+- name: Remove old partitions on {{ disk.device }}
+  community.general.parted:
+    device: "{{ disk.device }}"
+    number: "{{ item }}"
+    state: absent
+  loop: [1, 2, 3]
+  when: not disk_ready
+
+- name: Wipe filesystem/LVM signatures on {{ disk.device }}
+  ansible.builtin.command: wipefs -a {{ disk.device }}
+  register: wipefs_result
+  changed_when: wipefs_result.stdout != ""
+  when: not disk_ready
+
+- name: Create GPT label and partition (whole disk) on {{ disk.device }}
+  community.general.parted:
+    device: "{{ disk.device }}"
+    label: gpt
+    number: 1
+    state: present
+    part_start: 0%
+    part_end: 100%
+  when: not disk_ready
+
+- name: Create {{ data_fstype }} filesystem on {{ disk.device }}-part1
+  community.general.filesystem:
+    dev: "{{ disk.device }}-part1"
+    fstype: "{{ data_fstype }}"
+    force: true
+  when: not disk_ready
+
+- name: Get UUID of {{ disk.device }}-part1
+  ansible.builtin.command: blkid -s UUID -o value {{ disk.device }}-part1
+  register: disk_uuid
+  changed_when: false
+  check_mode: false
+
+- name: Mount {{ disk.mount_point }} by UUID
+  ansible.posix.mount:
+    path: "{{ disk.mount_point }}"
+    src: "UUID={{ disk_uuid.stdout }}"
+    fstype: "{{ data_fstype }}"
+    state: mounted

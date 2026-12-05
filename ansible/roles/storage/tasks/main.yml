@@ -1,55 +1,7 @@
 ---
-- name: Check if data disk is already mounted at {{ data_mount_point }}
-  ansible.builtin.set_fact:
-    data_disk_ready: "{{ data_mount_point in (ansible_mounts | map(attribute='mount') | list) }}"
-
-- name: Remove old LVM volume group on data disk
-  community.general.lvg:
-    vg: "{{ data_disk_old_vg }}"
-    state: absent
-    force: true
-  when: not data_disk_ready
-
-- name: Remove old partitions on data disk
-  community.general.parted:
-    device: "{{ data_disk }}"
-    number: "{{ item }}"
-    state: absent
-  loop: [1, 2, 3]
-  when: not data_disk_ready
-
-- name: Wipe filesystem/LVM signatures on data disk
-  ansible.builtin.command: wipefs -a {{ data_disk }}
-  register: wipefs_result
-  changed_when: wipefs_result.stdout != ""
-  when: not data_disk_ready
-
-- name: Create GPT label and data partition (whole disk)
-  community.general.parted:
-    device: "{{ data_disk }}"
-    label: gpt
-    number: 1
-    state: present
-    part_start: 0%
-    part_end: 100%
-  when: not data_disk_ready
-
-- name: Create {{ data_fstype }} filesystem on data partition
-  community.general.filesystem:
-    dev: "{{ data_partition }}"
-    fstype: "{{ data_fstype }}"
-    force: true
-  when: not data_disk_ready
-
-- name: Get UUID of data partition
-  ansible.builtin.command: blkid -s UUID -o value {{ data_partition }}
-  register: data_partition_uuid
-  changed_when: false
-  check_mode: false
-
-- name: Mount data disk by UUID
-  ansible.posix.mount:
-    path: "{{ data_mount_point }}"
-    src: "UUID={{ data_partition_uuid.stdout }}"
-    fstype: "{{ data_fstype }}"
-    state: mounted
+- name: Prepare and mount data disks
+  ansible.builtin.include_tasks: disk.yml
+  loop: "{{ data_disks }}"
+  loop_control:
+    loop_var: disk
+    label: "{{ disk.mount_point }}"
