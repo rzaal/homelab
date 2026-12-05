@@ -198,3 +198,64 @@
   loop: "{{ arr_apps | dict2items | rejectattr('key', 'equalto', 'prowlarr') | list }}"
   when: (prowlarr_applications.content | from_json | selectattr('name', 'equalto', item.key | capitalize) | list | length) == 0
   no_log: true
+
+- name: Get Prowlarr tags
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:9696/api/v1/tag"
+    headers:
+      X-Api-Key: "{{ arr_api_keys.prowlarr }}"
+    return_content: true
+  register: prowlarr_tags
+  no_log: true
+
+- name: Create flaresolverr tag in Prowlarr
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:9696/api/v1/tag"
+    method: POST
+    headers:
+      X-Api-Key: "{{ arr_api_keys.prowlarr }}"
+    body_format: json
+    body:
+      label: flaresolverr
+    status_code: [200, 201]
+  when: (prowlarr_tags.content | from_json | selectattr('label', 'equalto', 'flaresolverr') | list | length) == 0
+  no_log: true
+
+- name: Get Prowlarr tags after creating flaresolverr tag
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:9696/api/v1/tag"
+    headers:
+      X-Api-Key: "{{ arr_api_keys.prowlarr }}"
+    return_content: true
+  register: prowlarr_tags
+  no_log: true
+
+- name: Get Prowlarr indexer proxies
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:9696/api/v1/indexerproxy"
+    headers:
+      X-Api-Key: "{{ arr_api_keys.prowlarr }}"
+    return_content: true
+  register: prowlarr_indexer_proxies
+  no_log: true
+
+- name: Add FlareSolverr as Prowlarr indexer proxy
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:9696/api/v1/indexerproxy"
+    method: POST
+    headers:
+      X-Api-Key: "{{ arr_api_keys.prowlarr }}"
+    body_format: json
+    body:
+      name: FlareSolverr
+      implementation: FlareSolverr
+      configContract: FlareSolverrSettings
+      tags: "{{ prowlarr_tags.content | from_json | selectattr('label', 'equalto', 'flaresolverr') | map(attribute='id') | list }}"
+      fields:
+        - name: host
+          value: http://flaresolverr:8191/
+        - name: requestTimeout
+          value: 60
+    status_code: [200, 201]
+  when: (prowlarr_indexer_proxies.content | from_json | selectattr('name', 'equalto', 'FlareSolverr') | list | length) == 0
+  no_log: true

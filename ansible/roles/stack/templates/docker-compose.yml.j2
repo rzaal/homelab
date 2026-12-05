@@ -26,8 +26,23 @@ services:
       TZ: "{{ timezone }}"
     volumes:
       - "{{ config_root }}/prowlarr:/config"
+    dns:
+      - 1.1.1.1
+      - 9.9.9.9
     ports:
       - "9696:9696"
+    networks:
+      - homelab
+
+  flaresolverr:
+    image: ghcr.io/flaresolverr/flaresolverr:latest
+    container_name: flaresolverr
+    restart: unless-stopped
+    environment:
+      TZ: "{{ timezone }}"
+    dns:
+      - 1.1.1.1
+      - 9.9.9.9
     networks:
       - homelab
 
