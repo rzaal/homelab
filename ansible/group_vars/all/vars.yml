@@ -39,6 +39,7 @@ postgres_password: "{{ vault_postgres_password }}"
 postgres_backup_schedule: "*-*-* 03:00:00"
 postgres_backup_retention_days: 14
 
+macrofactor_enabled: false
 macrofactor_local_src: "{{ playbook_dir }}/../../macro-factor"
 macrofactor_dir: "{{ stack_dir }}/macro-factor"
 macrofactor_db_name: macrofactor
