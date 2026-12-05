@@ -34,6 +34,18 @@ services:
     networks:
       - homelab
 
+  flaresolverr:
+    image: ghcr.io/flaresolverr/flaresolverr:latest
+    container_name: flaresolverr
+    restart: unless-stopped
+    environment:
+      TZ: "{{ timezone }}"
+    dns:
+      - 1.1.1.1
+      - 9.9.9.9
+    networks:
+      - homelab
+
   sonarr:
     image: lscr.io/linuxserver/sonarr:latest
     container_name: sonarr
