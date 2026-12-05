@@ -1,4 +1,11 @@
 ---
+- name: Keep Postgres admin password in sync with vault
+  ansible.builtin.command: >-
+    docker exec postgres psql -U {{ postgres_user }} -d {{ postgres_db }} -c
+    "ALTER USER {{ postgres_user }} PASSWORD '{{ postgres_password }}'"
+  no_log: true
+  changed_when: true
+
 - name: Deploy macro-factor
   ansible.builtin.include_tasks: macrofactor.yml
   when: macrofactor_enabled
