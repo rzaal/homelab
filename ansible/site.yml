@@ -9,5 +9,6 @@
     - stack
     - arr-config
     - jellyfin-config
+    - homepage-config
     - webapps
     - cloudflare-tunnel

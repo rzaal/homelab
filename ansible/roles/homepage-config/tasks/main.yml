@@ -1,0 +1,19 @@
+---
+- name: Read Seerr settings
+  ansible.builtin.slurp:
+    src: "{{ config_root }}/seerr/settings.json"
+  register: seerr_settings
+  no_log: true
+
+- name: Template Homepage config
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ config_root }}/homepage/{{ item }}"
+    owner: "{{ stack_puid }}"
+    group: "{{ stack_pgid }}"
+    mode: "0640"
+  loop:
+    - services.yaml
+    - settings.yaml
+    - widgets.yaml
+  no_log: true

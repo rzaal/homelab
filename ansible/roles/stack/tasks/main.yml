@@ -29,6 +29,7 @@
     - qbittorrent
     - jellyfin
     - seerr
+    - homepage
 
 - name: Create media directories
   ansible.builtin.file:
@@ -49,6 +50,16 @@
     owner: "{{ ansible_user_name }}"
     group: "{{ ansible_user_name }}"
     mode: "0750"
+
+- name: Stop standalone Homepage compose project
+  ansible.builtin.command: docker compose -f {{ stack_dir }}/homepage/docker-compose.yml down
+  args:
+    removes: "{{ stack_dir }}/homepage/docker-compose.yml"
+
+- name: Remove standalone Homepage directory
+  ansible.builtin.file:
+    path: "{{ stack_dir }}/homepage"
+    state: absent
 
 - name: Template docker-compose.yml
   ansible.builtin.template:

@@ -1,0 +1,65 @@
+---
+- Media:
+    - Jellyfin:
+        href: "http://{{ homepage_host }}:8096"
+        description: Media streaming
+        icon: jellyfin.png
+        widget:
+          type: jellyfin
+          url: http://jellyfin:8096
+          key: {{ homepage_jellyfin_api_key | to_json }}
+    - Seerr:
+        href: "http://{{ homepage_host }}:5055"
+        description: Requests
+        icon: jellyseerr.png
+        widget:
+          type: seerr
+          url: http://seerr:5055
+          key: {{ (seerr_settings.content | b64decode | from_json).main.apiKey | to_json }}
+
+- Downloads:
+    - Prowlarr:
+        href: "http://{{ homepage_host }}:9696"
+        description: Indexer manager
+        icon: prowlarr.png
+        widget:
+          type: prowlarr
+          url: http://prowlarr:9696
+          key: {{ arr_api_keys.prowlarr | to_json }}
+    - Sonarr:
+        href: "http://{{ homepage_host }}:8989"
+        description: TV shows
+        icon: sonarr.png
+        widget:
+          type: sonarr
+          url: http://sonarr:8989
+          key: {{ arr_api_keys.sonarr | to_json }}
+    - Radarr:
+        href: "http://{{ homepage_host }}:7878"
+        description: Movies
+        icon: radarr.png
+        widget:
+          type: radarr
+          url: http://radarr:7878
+          key: {{ arr_api_keys.radarr | to_json }}
+    - qBittorrent:
+        href: "http://{{ homepage_host }}:8080"
+        description: Download client
+        icon: qbittorrent.png
+        widget:
+          type: qbittorrent
+          url: http://qbittorrent:8080
+          username: {{ qbittorrent_username | to_json }}
+          password: {{ qbittorrent_password | to_json }}
+
+- Apps:
+{% if macrofactor_enabled %}
+    - Macrofactor:
+        href: "http://{{ homepage_host }}:5000"
+        description: Macro tracking
+        icon: si-macrodroid
+{% endif %}
+    - Forgejo:
+        href: "http://{{ homepage_host }}:3030"
+        description: Git hosting & CI/CD
+        icon: forgejo.png
