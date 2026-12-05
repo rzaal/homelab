@@ -130,6 +130,22 @@ services:
     networks:
       - homelab
 
+  homepage:
+    image: ghcr.io/gethomepage/homepage:latest
+    container_name: homepage
+    restart: unless-stopped
+    environment:
+      PUID: "{{ stack_puid }}"
+      PGID: "{{ stack_pgid }}"
+      TZ: "{{ timezone }}"
+      HOMEPAGE_ALLOWED_HOSTS: "*"
+    volumes:
+      - "{{ config_root }}/homepage:/app/config"
+    ports:
+      - "3000:3000"
+    networks:
+      - homelab
+
 networks:
   homelab:
     name: homelab
