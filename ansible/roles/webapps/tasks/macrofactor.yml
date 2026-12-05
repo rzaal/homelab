@@ -1,0 +1,89 @@
+---
+- name: Ensure rsync is installed
+  ansible.builtin.apt:
+    name: rsync
+    state: present
+
+- name: Create macro-factor directory
+  ansible.builtin.file:
+    path: "{{ macrofactor_dir }}"
+    state: directory
+    owner: "{{ ansible_user_name }}"
+    group: "{{ ansible_user_name }}"
+    mode: "0750"
+
+- name: Sync macro-factor backend source
+  ansible.posix.synchronize:
+    src: "{{ macrofactor_local_src }}/backend/"
+    dest: "{{ macrofactor_dir }}/backend/"
+    delete: true
+    rsync_opts:
+      - "--exclude=vendor"
+      - "--exclude=tmp"
+      - "--exclude=.git"
+      - "--exclude=.DS_Store"
+      - "--exclude=data"
+  become: false
+  notify: Deploy macro-factor
+
+- name: Sync macro-factor frontend source
+  ansible.posix.synchronize:
+    src: "{{ macrofactor_local_src }}/frontend/"
+    dest: "{{ macrofactor_dir }}/frontend/"
+    delete: true
+    rsync_opts:
+      - "--exclude=node_modules"
+      - "--exclude=.next"
+      - "--exclude=out"
+      - "--exclude=.git"
+      - "--exclude=.DS_Store"
+      - "--exclude=tsconfig.tsbuildinfo"
+      - "--exclude=cypress/videos"
+      - "--exclude=cypress/screenshots"
+      - "--exclude=cypress/downloads"
+  become: false
+  notify: Deploy macro-factor
+
+- name: Check if macro-factor Postgres role exists
+  ansible.builtin.command: >-
+    docker exec postgres psql -U {{ postgres_user }} -d {{ postgres_db }}
+    -tAc "SELECT 1 FROM pg_roles WHERE rolname='{{ macrofactor_db_user }}'"
+  register: mf_role_check
+  changed_when: false
+
+- name: Create macro-factor Postgres role
+  ansible.builtin.command: >-
+    docker exec postgres psql -U {{ postgres_user }} -d {{ postgres_db }} -c
+    "CREATE ROLE {{ macrofactor_db_user }} LOGIN PASSWORD '{{ macrofactor_db_password }}'"
+  when: mf_role_check.stdout != "1"
+  no_log: true
+
+- name: Keep macro-factor Postgres role password in sync with vault
+  ansible.builtin.command: >-
+    docker exec postgres psql -U {{ postgres_user }} -d {{ postgres_db }} -c
+    "ALTER ROLE {{ macrofactor_db_user }} PASSWORD '{{ macrofactor_db_password }}'"
+  no_log: true
+  changed_when: true
+
+- name: Check if macro-factor database exists
+  ansible.builtin.command: >-
+    docker exec postgres psql -U {{ postgres_user }} -d {{ postgres_db }}
+    -tAc "SELECT 1 FROM pg_database WHERE datname='{{ macrofactor_db_name }}'"
+  register: mf_db_check
+  changed_when: false
+
+- name: Create macro-factor database
+  ansible.builtin.command: >-
+    docker exec postgres psql -U {{ postgres_user }} -d {{ postgres_db }} -c
+    "CREATE DATABASE {{ macrofactor_db_name }} OWNER {{ macrofactor_db_user }}"
+  when: mf_db_check.stdout != "1"
+
+- name: Template macro-factor docker-compose.yml
+  ansible.builtin.template:
+    src: macrofactor-compose.yml.j2
+    dest: "{{ macrofactor_dir }}/docker-compose.yml"
+    owner: "{{ ansible_user_name }}"
+    group: "{{ ansible_user_name }}"
+    mode: "0640"
+  notify: Deploy macro-factor
+  no_log: true

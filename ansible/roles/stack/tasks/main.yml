@@ -28,6 +28,7 @@
     - radarr
     - qbittorrent
     - jellyfin
+    - seerr
 
 - name: Create media directories
   ansible.builtin.file:
