@@ -136,14 +136,19 @@
   loop: "{{ arr_apps | dict2items | rejectattr('key', 'equalto', 'prowlarr') | list }}"
   no_log: true
 
-- name: Add qBittorrent download client where missing
+- name: Add or update qBittorrent download client
   ansible.builtin.uri:
-    url: "http://127.0.0.1:{{ item.item.value.port }}/api/{{ item.item.value.api_version }}/downloadclient"
-    method: POST
+    url: "http://127.0.0.1:{{ item.item.value.port }}/api/{{ item.item.value.api_version }}/downloadclient{{ ('/' ~ existing[0].id ~ '?forceSave=true') if existing else '' }}"
+    method: "{{ 'PUT' if existing else 'POST' }}"
     headers:
       X-Api-Key: "{{ arr_api_keys[item.item.key] }}"
     body_format: json
-    body:
+    body: "{{ client | combine({'id': existing[0].id} if existing else {}) }}"
+    status_code: [200, 201, 202]
+  loop: "{{ arr_download_clients.results }}"
+  vars:
+    existing: "{{ item.content | from_json | selectattr('name', 'equalto', 'qBittorrent') | list }}"
+    client:
       enable: true
       protocol: torrent
       priority: 1
@@ -161,9 +166,6 @@
           value: "{{ qbittorrent_password }}"
         - name: category
           value: "{{ item.item.value.download_category }}"
-    status_code: [200, 201]
-  loop: "{{ arr_download_clients.results }}"
-  when: (item.content | from_json | selectattr('name', 'equalto', 'qBittorrent') | list | length) == 0
   no_log: true
 
 - name: Get Prowlarr applications
