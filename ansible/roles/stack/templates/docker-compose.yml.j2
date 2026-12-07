@@ -141,6 +141,8 @@ services:
       HOMEPAGE_ALLOWED_HOSTS: "*"
     volumes:
       - "{{ config_root }}/homepage:/app/config"
+      - "{{ data_mount_point }}:/mnt/data:ro"
+      - "{{ media_mount_point }}:/mnt/media:ro"
     ports:
       - "3000:3000"
     networks:

@@ -1,8 +1,17 @@
 ---
 - resources:
+    label: System
     cpu: true
     memory: true
     disk: /
+
+- resources:
+    label: Data
+    disk: /mnt/data
+
+- resources:
+    label: Media
+    disk: /mnt/media
 
 - search:
     provider: duckduckgo
