@@ -5,6 +5,24 @@
   register: seerr_settings
   no_log: true
 
+- name: Create Homepage images directory
+  ansible.builtin.file:
+    path: "{{ config_root }}/homepage/images"
+    state: directory
+    owner: "{{ stack_puid }}"
+    group: "{{ stack_pgid }}"
+    mode: "0755"
+
+- name: Copy Homepage images
+  ansible.builtin.copy:
+    src: images/
+    dest: "{{ config_root }}/homepage/images/"
+    owner: "{{ stack_puid }}"
+    group: "{{ stack_pgid }}"
+    mode: "0644"
+    directory_mode: "0755"
+  notify: Restart homepage
+
 - name: Template Homepage config
   ansible.builtin.template:
     src: "{{ item }}.j2"
@@ -16,4 +34,6 @@
     - services.yaml
     - settings.yaml
     - widgets.yaml
+    - bookmarks.yaml
+    - custom.css
   no_log: true

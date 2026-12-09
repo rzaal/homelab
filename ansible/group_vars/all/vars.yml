@@ -64,6 +64,8 @@ seerr_api_key: "{{ vault_seerr_api_key }}"
 
 homepage_host: 192.168.1.100
 homepage_jellyfin_api_key: "{{ vault_homepage_jellyfin_api_key }}"
+homepage_homeassistant_token: "{{ vault_homepage_homeassistant_token }}"
+pi_host: 192.168.1.197
 
 arr_apps:
   sonarr:
