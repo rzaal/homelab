@@ -1,4 +1,62 @@
 ---
+- System:
+    - Info:
+        widget:
+          type: glances
+          url: "http://{{ homepage_host }}:61208"
+          version: 4
+          metric: "info"
+          chart: true
+    - CPU:
+        widget:
+          type: glances
+          url: "http://{{ homepage_host }}:61208"
+          version: 4
+          metric: "cpu"
+          chart: true
+    - Memory:
+        widget:
+          type: glances
+          url: "http://{{ homepage_host }}:61208"
+          version: 4
+          metric: "memory"
+          chart: true
+    - Network:
+        widget:
+          type: glances
+          url: "http://{{ homepage_host }}:61208"
+          version: 4
+          metric: "network:eno1"
+          chart: true
+    - CPU temp:
+        widget:
+          type: glances
+          url: "http://{{ homepage_host }}:61208"
+          version: 4
+          metric: "sensor:Package id 0"
+          chart: true
+    - Processes:
+        widget:
+          type: glances
+          url: "http://{{ homepage_host }}:61208"
+          version: 4
+          metric: "process"
+          chart: true
+    - Data disk:
+        widget:
+          type: glances
+          url: "http://{{ homepage_host }}:61208"
+          version: 4
+          metric: "fs:/mnt/data"
+          chart: true
+    - Media disk:
+        widget:
+          type: glances
+          url: "http://{{ homepage_host }}:61208"
+          version: 4
+          metric: "fs:/mnt/media"
+          chart: true
+
 - Media:
     - Jellyfin:
         href: "http://{{ homepage_host }}:8096"
@@ -52,12 +110,43 @@
           username: {{ qbittorrent_username | to_json }}
           password: {{ qbittorrent_password | to_json }}
 
+- Raspberry Pi:
+    - Home Assistant:
+        href: "http://{{ pi_host }}:8123"
+        description: Smart home
+        icon: home-assistant.png
+        siteMonitor: "http://{{ pi_host }}:8123"
+        widget:
+          type: homeassistant
+          url: "http://{{ pi_host }}:8123"
+          key: {{ homepage_homeassistant_token | to_json }}
+          custom:
+            - state: sensor.p1_meter_power
+              label: Power
+            - state: sensor.gas_meter_gas
+              label: Gas meter
+    - Pogo:
+        href: "http://{{ pi_host }}:3000"
+        description: Pogo
+        icon: /images/icons/pogo.png
+        siteMonitor: "http://{{ pi_host }}:3000"
+    - MacroFactor:
+        href: "http://{{ pi_host }}:5000"
+        description: Macro tracking
+        icon: /images/icons/macrofactor.png
+        siteMonitor: "http://{{ pi_host }}:5000"
+    - Cards Against Humanity:
+        href: https://cah.ribnip.com
+        description: Party game
+        icon: /images/icons/cah.svg
+        siteMonitor: https://cah.ribnip.com
+
 - Apps:
 {% if macrofactor_enabled %}
     - Macrofactor:
         href: "http://{{ homepage_host }}:5000"
         description: Macro tracking
-        icon: si-macrodroid
+        icon: /images/icons/macrofactor.png
 {% endif %}
     - Forgejo:
         href: "http://{{ homepage_host }}:3030"

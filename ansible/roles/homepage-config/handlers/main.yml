@@ -1,0 +1,3 @@
+---
+- name: Restart homepage
+  ansible.builtin.command: docker restart homepage

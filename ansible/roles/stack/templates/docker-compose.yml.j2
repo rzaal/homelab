@@ -143,10 +143,25 @@ services:
       - "{{ config_root }}/homepage:/app/config"
       - "{{ data_mount_point }}:/mnt/data:ro"
       - "{{ media_mount_point }}:/mnt/media:ro"
+      - "{{ config_root }}/homepage/images:/app/public/images:ro"
     ports:
       - "3000:3000"
     networks:
       - homelab
+
+  glances:
+    image: nicolargo/glances:4.5.10
+    container_name: glances
+    restart: unless-stopped
+    pid: host
+    network_mode: host
+    environment:
+      TZ: "{{ timezone }}"
+      GLANCES_OPT: "-w --disable-webui"
+    volumes:
+      - "/etc/os-release:/etc/os-release:ro"
+      - "{{ data_mount_point }}:/mnt/data:ro"
+      - "{{ media_mount_point }}:/mnt/media:ro"
 
 networks:
   homelab:
