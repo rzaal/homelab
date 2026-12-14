@@ -30,6 +30,8 @@
     - jellyfin
     - seerr
     - homepage
+    - ollama
+    - open-webui
 
 - name: Create media directories
   ansible.builtin.file:

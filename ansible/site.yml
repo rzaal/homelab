@@ -6,9 +6,11 @@
     - base
     - storage
     - docker
+    - nvidia
     - stack
     - arr-config
     - jellyfin-config
     - homepage-config
     - webapps
+    - local-ai
     - cloudflare-tunnel
