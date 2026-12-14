@@ -1,0 +1,53 @@
+---
+- name: Start the stack before pulling models
+  ansible.builtin.meta: flush_handlers
+
+- name: Check which Ollama models are present
+  ansible.builtin.command: docker exec ollama ollama show {{ item }}
+  loop: "{{ ollama_models }}"
+  register: ollama_show
+  changed_when: false
+  failed_when: false
+
+- name: Pull missing Ollama models
+  ansible.builtin.command: docker exec ollama ollama pull {{ item.item }}
+  loop: "{{ ollama_show.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: item.rc != 0
+
+- name: Create agents directory
+  ansible.builtin.file:
+    path: "{{ config_root }}/ollama/agents"
+    state: directory
+    mode: "0755"
+
+- name: Template agent Modelfiles
+  ansible.builtin.template:
+    src: agent.Modelfile.j2
+    dest: "{{ config_root }}/ollama/agents/{{ agent.name }}.Modelfile"
+    mode: "0644"
+  loop: "{{ ollama_agents }}"
+  loop_control:
+    loop_var: agent
+    label: "{{ agent.name }}"
+  register: agent_files
+
+- name: Check which agents exist in Ollama
+  ansible.builtin.command: docker exec ollama ollama show {{ agent.name }}
+  loop: "{{ ollama_agents }}"
+  loop_control:
+    loop_var: agent
+    label: "{{ agent.name }}"
+  register: agent_show
+  changed_when: false
+  failed_when: false
+
+- name: Create or update agents
+  ansible.builtin.command: docker exec ollama ollama create {{ agent.name }} -f /root/.ollama/agents/{{ agent.name }}.Modelfile
+  loop: "{{ ollama_agents }}"
+  loop_control:
+    loop_var: agent
+    index_var: idx
+    label: "{{ agent.name }}"
+  when: agent_files.results[idx] is changed or agent_show.results[idx].rc != 0

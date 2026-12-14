@@ -110,6 +110,17 @@
           username: {{ qbittorrent_username | to_json }}
           password: {{ qbittorrent_password | to_json }}
 
+- AI:
+    - Open WebUI:
+        href: "http://{{ homepage_host }}:{{ open_webui_port }}"
+        description: Chat with local models
+        icon: open-webui.png
+        siteMonitor: http://open-webui:8080
+    - Ollama:
+        description: "API on :{{ ollama_port }}"
+        icon: ollama.png
+        siteMonitor: http://ollama:11434
+
 - Raspberry Pi:
     - Home Assistant:
         href: "http://{{ pi_host }}:8123"

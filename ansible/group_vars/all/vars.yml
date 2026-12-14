@@ -67,6 +67,32 @@ homepage_jellyfin_api_key: "{{ vault_homepage_jellyfin_api_key }}"
 homepage_homeassistant_token: "{{ vault_homepage_homeassistant_token }}"
 pi_host: 192.168.1.197
 
+nvidia_driver_branch: "580"
+
+ollama_port: 11434
+ollama_context_length: 32768
+ollama_models:
+  - qwen3.5:4b
+  - gemma4:e4b
+ollama_agents:
+  - name: food-macros
+    from: gemma4:e4b
+    system: |
+      You are a nutrition estimator. You get one photo.
+      1. Decide if the photo shows food or drink meant to be eaten. If not, set is_food to false, dish to null and component_names and components to empty lists.
+      2. Name the dish.
+      3. List every visible component as its own entry: base, each sauce, each topping and any oil (for example spaghetti bolognese is pasta, meat sauce and cheese). Put their names in component_names first.
+      4. Then give each of those components an entry in components with an estimated weight in grams for the portion shown, judging size from the plate and surroundings. Grams are the weight as served: cooked pasta, rice and meat, not dry or raw. Include hidden fats such as cooking oil and dressing.
+      5. For each component, take its standard per-100g values for the food as served, then scale them to the estimated grams to get kcal, protein, carbs and fat.
+      Reply with JSON only, no other text, in exactly this shape:
+      {"is_food": true, "dish": "string", "component_names": ["string"], "components": [{"name": "string", "grams": 0, "kcal": 0, "protein": 0, "carbs": 0, "fat": 0}]}
+      Use whole numbers. Use English names.
+    parameters:
+      temperature: 0.1
+      num_predict: 1024
+open_webui_port: 3080
+open_webui_secret_key: "{{ vault_open_webui_secret_key }}"
+
 arr_apps:
   sonarr:
     port: 8989

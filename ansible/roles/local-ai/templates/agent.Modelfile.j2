@@ -1,0 +1,5 @@
+FROM {{ agent.from }}
+SYSTEM """{{ agent.system | trim }}"""
+{% for key, value in (agent.parameters | default({})).items() %}
+PARAMETER {{ key }} {{ value }}
+{% endfor %}

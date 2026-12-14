@@ -149,6 +149,39 @@ services:
     networks:
       - homelab
 
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    restart: unless-stopped
+    devices:
+      - nvidia.com/gpu=all
+    environment:
+      TZ: "{{ timezone }}"
+      OLLAMA_CONTEXT_LENGTH: "{{ ollama_context_length }}"
+    volumes:
+      - "{{ config_root }}/ollama:/root/.ollama"
+    ports:
+      - "{{ ollama_port }}:11434"
+    networks:
+      - homelab
+
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:main
+    container_name: open-webui
+    restart: unless-stopped
+    environment:
+      TZ: "{{ timezone }}"
+      OLLAMA_BASE_URL: http://ollama:11434
+      WEBUI_SECRET_KEY: "{{ open_webui_secret_key }}"
+    volumes:
+      - "{{ config_root }}/open-webui:/app/backend/data"
+    ports:
+      - "{{ open_webui_port }}:8080"
+    depends_on:
+      - ollama
+    networks:
+      - homelab
+
   glances:
     image: nicolargo/glances:4.5.10
     container_name: glances
