@@ -17,3 +17,6 @@
   register: mf_down
   changed_when: "'Removed' in mf_down.stderr"
   when: not macrofactor_enabled
+
+- name: Prepare casatacito database and env
+  ansible.builtin.include_tasks: casatacito.yml

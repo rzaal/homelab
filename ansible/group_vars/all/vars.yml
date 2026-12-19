@@ -46,6 +46,11 @@ macrofactor_db_name: macrofactor
 macrofactor_db_user: macrofactor
 macrofactor_db_password: "{{ vault_macrofactor_db_password }}"
 macrofactor_api_key: "{{ vault_macrofactor_api_key }}"
+casatacito_dir: /home/rzaal/casatacito
+casatacito_owner: rzaal
+casatacito_db_name: casatacito
+casatacito_db_user: casatacito
+casatacito_db_password: "{{ vault_casatacito_db_password }}"
 
 cloudflared_dir: "{{ stack_dir }}/cloudflared"
 cloudflare_tunnel_token: "{{ vault_cloudflare_tunnel_token }}"
