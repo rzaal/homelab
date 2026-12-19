@@ -3,11 +3,15 @@ set -euo pipefail
 
 BACKUP_DIR="{{ backup_root }}/postgres"
 STAMP="$(date +%F_%H%M%S)"
-OUT_FILE="${BACKUP_DIR}/{{ postgres_db }}-${STAMP}.sql.gz"
 RETENTION_DAYS={{ postgres_backup_retention_days }}
 
 mkdir -p "${BACKUP_DIR}"
 
-docker exec postgres pg_dump -U "{{ postgres_user }}" "{{ postgres_db }}" | gzip > "${OUT_FILE}"
+DBS="$(docker exec postgres psql -U "{{ postgres_user }}" -d "{{ postgres_db }}" -tAc "SELECT datname FROM pg_database WHERE NOT datistemplate AND datname <> 'postgres'")"
+test -n "${DBS}"
 
-find "${BACKUP_DIR}" -name "{{ postgres_db }}-*.sql.gz" -mtime "+${RETENTION_DAYS}" -delete
+for DB in ${DBS}; do
+  docker exec postgres pg_dump -U "{{ postgres_user }}" "${DB}" | gzip > "${BACKUP_DIR}/${DB}-${STAMP}.sql.gz"
+done
+
+find "${BACKUP_DIR}" -name "*.sql.gz" -mtime "+${RETENTION_DAYS}" -delete

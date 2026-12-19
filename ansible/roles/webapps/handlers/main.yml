@@ -1,3 +1,9 @@
 ---
 - name: Deploy macro-factor
   ansible.builtin.command: docker compose -f {{ macrofactor_dir }}/docker-compose.yml up -d --build
+
+- name: Restart casatacito
+  ansible.builtin.command: docker compose -p casatacito -f docker-compose.prod.yml up -d
+  args:
+    chdir: "{{ casatacito_dir }}"
+    removes: "{{ casatacito_dir }}/docker-compose.prod.yml"

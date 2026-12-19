@@ -1,0 +1,53 @@
+---
+- name: Check if casatacito Postgres role exists
+  ansible.builtin.command: >-
+    docker exec postgres psql -U {{ postgres_user }} -d {{ postgres_db }}
+    -tAc "SELECT 1 FROM pg_roles WHERE rolname='{{ casatacito_db_user }}'"
+  register: ct_role_check
+  changed_when: false
+
+- name: Create casatacito Postgres role
+  ansible.builtin.command: >-
+    docker exec postgres psql -U {{ postgres_user }} -d {{ postgres_db }} -c
+    "CREATE ROLE {{ casatacito_db_user }} LOGIN PASSWORD '{{ casatacito_db_password }}'"
+  when: ct_role_check.stdout != "1"
+  no_log: true
+
+- name: Keep casatacito Postgres role password in sync with vault
+  ansible.builtin.command: >-
+    docker exec postgres psql -U {{ postgres_user }} -d {{ postgres_db }} -c
+    "ALTER ROLE {{ casatacito_db_user }} PASSWORD '{{ casatacito_db_password }}'"
+  no_log: true
+  changed_when: true
+
+- name: Check if casatacito database exists
+  ansible.builtin.command: >-
+    docker exec postgres psql -U {{ postgres_user }} -d {{ postgres_db }}
+    -tAc "SELECT 1 FROM pg_database WHERE datname='{{ casatacito_db_name }}'"
+  register: ct_db_check
+  changed_when: false
+
+- name: Create casatacito database
+  ansible.builtin.command: >-
+    docker exec postgres psql -U {{ postgres_user }} -d {{ postgres_db }} -c
+    "CREATE DATABASE {{ casatacito_db_name }} OWNER {{ casatacito_db_user }}"
+  when: ct_db_check.stdout != "1"
+
+- name: Create casatacito directory
+  ansible.builtin.file:
+    path: "{{ casatacito_dir }}"
+    state: directory
+    owner: "{{ casatacito_owner }}"
+    group: "{{ casatacito_owner }}"
+    mode: "0755"
+
+- name: Write casatacito .env
+  ansible.builtin.copy:
+    dest: "{{ casatacito_dir }}/.env"
+    content: |
+      DATABASE_URL=postgres://{{ casatacito_db_user }}:{{ casatacito_db_password }}@postgres:5432/{{ casatacito_db_name }}?sslmode=disable
+    owner: "{{ casatacito_owner }}"
+    group: "{{ casatacito_owner }}"
+    mode: "0600"
+  no_log: true
+  notify: Restart casatacito
